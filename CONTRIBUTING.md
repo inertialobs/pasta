@@ -15,9 +15,9 @@ Thanks for your interest in PASTA!
 
 ## Development setup / 开发环境
 
-1. 安装 Python 3.13 / 3.14。Windows 上 `pykep`/`pygmo` 无官方 PyPI wheel，需先从
+1. 安装 Python 3.13。Windows 上 `pykep`/`pygmo` 无官方 PyPI wheel，需先从
    [inertialobs/pykep-pygmo-win-wheels](https://github.com/inertialobs/pykep-pygmo-win-wheels/releases)
-   下载对应 `.whl` 安装，或通过 conda 安装。
+   下载 cp313 `.whl` 安装，或通过 conda 安装。Linux 上可直接从 PyPI 安装。
 2. 安装依赖：
    ```bash
    pip install -r requirements.txt -r requirements-dev.txt
@@ -27,8 +27,9 @@ Thanks for your interest in PASTA!
    python main.py        # http://127.0.0.1:8765
    ```
 
-1. Install Python 3.13 / 3.14. On Windows, install `pykep`/`pygmo` from the
+1. Install Python 3.13. On Windows, install cp313 `pykep`/`pygmo` from the
    [prebuilt wheels](https://github.com/inertialobs/pykep-pygmo-win-wheels/releases) or via conda.
+   On Linux, the official PyPI wheels work directly.
 2. Install dependencies:
    ```bash
    pip install -r requirements.txt -r requirements-dev.txt

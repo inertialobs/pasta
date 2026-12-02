@@ -2,7 +2,7 @@
 """
 MGA-1DSM 子类: 每腿可选 Lambert 解 (单圈 / 一圈低能 / 一圈高能)。
 
-pykep 3.0.1 的 mga_1dsm._compute_dvs 写死 cw=False, multi_revs=0 并取解 0,
+pykep 3.0.1 / 3.1.0 的 mga_1dsm._compute_dvs 写死 cw=False, multi_revs=0 并取解 0,
 因此只能得到单圈转移 (类型 1/2)。本模块按 cfg.lambert_types 逐腿选择
 lambert_problem 返回的解索引:
 
@@ -17,7 +17,7 @@ TOF 不足以容纳所需圈数时解数不够, 此时抛 ValueError, 由 UDP �
 
 实现说明
 --------
-- 本类是唯一的 MGA-1DSM 实现 (全单圈与多圈共用)。全 0 时与 pykep 3.0.1 逐位一致,
+- 本类是唯一的 MGA-1DSM 实现 (全单圈与多圈共用)。全 0 时与 pykep 3.0.1 / 3.1.0 逐位一致,
   因此单圈结果不因统一而变化; tests/test_lambert_types.py 以随机向量逐位校验。
 - pykep 升级后的漂移由同一套逐位测试捕获 (不再依赖委托路径)。
 - pretty()/plot() 在 pykep 中写死解 #0: 多圈配置下直接拒绝, 不静默输出单圈结果。
@@ -33,7 +33,7 @@ import pykep as pk
 from . import LAMBERT_INDICES, slog
 
 # 已验证 _compute_dvs 在全单圈输入上与 pykep 逐位一致的版本 (见 tests/test_lambert_types.py)
-PYKEP_VERIFIED_VERSIONS = ("3.0.1",)
+PYKEP_VERIFIED_VERSIONS = ("3.0.1", "3.1.0")
 
 # MGA1DSM 依赖的 pykep 成员 (构造后检查; 上游改名时在构造处快速失败)
 PYKEP_REQUIRED_ATTRS = (
@@ -129,7 +129,7 @@ class MGA1DSM(pk.trajopt.mga_1dsm):
         return lp.v0[k], lp.v1[k], lp
 
     def _compute_dvs(self, x):
-        """与 pykep 3.0.1 _compute_dvs 同一流程, Lambert 解按 lambert_types 选择。
+        """与 pykep 3.0.1 / 3.1.0 _compute_dvs 同一流程, Lambert 解按 lambert_types 选择。
         全单圈时与 pykep 逐位一致 (tests/test_lambert_types.py 校验)。"""
         # 1 - 解码 TOF 与 v∞ (同 pykep)
         T, Vinfx, Vinfy, Vinfz = self._decode_times_and_vinf(x)
