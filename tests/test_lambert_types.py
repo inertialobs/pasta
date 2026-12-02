@@ -100,6 +100,7 @@ def test_lambert_types_config_lifecycle():
 
 def test_pykep_version_note_only_for_unverified_versions():
     assert mga.pykep_version_note("3.0.1") is None
+    assert mga.pykep_version_note("3.1.0") is None
     note = mga.pykep_version_note("9.9.9")
     assert note and "9.9.9" in note
 

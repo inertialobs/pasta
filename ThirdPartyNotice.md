@@ -8,9 +8,9 @@ It includes the following third-party software components, which are governed by
 
 | Component | Version | License | Copyright Notice | Homepage |
 | :--- | :--- | :--- | :--- | :--- |
-| pykep | 3.0.1 | MPL-2.0 | `Copyright (c) 2018-2024, European Space Agency and contributors.` | [https://esa.github.io/pykep/](https://esa.github.io/pykep/) |
-| pygmo | 2.19.8 | MPL-2.0 | `Copyright (c) 2017-2024, European Space Agency and contributors.` | [https://esa.github.io/pagmo2/](https://esa.github.io/pagmo2/) |
-| Python (CPython) | 3.14.7 | PSF-2.0 | `Copyright (c) 2001, Python Software Foundation; All Rights Reserved` | [https://www.python.org/](https://www.python.org/) |
+| pykep | 3.1.0 | MPL-2.0 | `Copyright (c) 2018-2024, European Space Agency and contributors.` | [https://esa.github.io/pykep/](https://esa.github.io/pykep/) |
+| pygmo | 2.20.0 | MPL-2.0 | `Copyright (c) 2017-2024, European Space Agency and contributors.` | [https://esa.github.io/pagmo2/](https://esa.github.io/pagmo2/) |
+| Python (CPython) | 3.13.17 | PSF-2.0 | `Copyright (c) 2001, Python Software Foundation; All Rights Reserved` | [https://www.python.org/](https://www.python.org/) |
 | numpy | 2.5.2 | BSD-3-Clause | `Copyright (c) 2005-2025, NumPy Developers.` | [https://numpy.org/](https://numpy.org/) |
 | scipy | 1.18.1 | BSD-3-Clause | `Copyright (c) 2001-2002 Enthought, Inc. 2003-2025, SciPy Developers.` | [https://scipy.org/](https://scipy.org/) |
 | matplotlib | 3.11.1 | PSF-2.0 (Matplotlib License) | `Copyright (c) 2012-2024 Matplotlib Development Team; All Rights Reserved` | [https://matplotlib.org/](https://matplotlib.org/) |
@@ -44,7 +44,7 @@ It includes the following third-party software components, which are governed by
 | pad-left | — | MIT | `Copyright (c) 2014-2015, Jon Schlinkert.` | [https://github.com/jonschlinkert/pad-left](https://github.com/jonschlinkert/pad-left) |
 | repeat-string | — | MIT | `Copyright (c) 2014-2015, Jon Schlinkert.` | [https://github.com/jonschlinkert/repeat-string](https://github.com/jonschlinkert/repeat-string) |
 
-> **Note on Python:** the packaged (frozen) distribution embeds the CPython 3.14 runtime and its standard library. CPython itself also bundles third-party components (e.g. OpenSSL, libffi, bzip2, Zstandard, Tcl/Tk), and its Windows binary build carries Microsoft Distributable Code conditions. The complete, verbatim license file is reproduced in [`licenses/PSF-2.0.txt`](licenses/PSF-2.0.txt).
+> **Note on Python:** the packaged (frozen) distribution embeds the CPython 3.13 runtime and its standard library. CPython itself also bundles third-party components (e.g. OpenSSL, libffi, bzip2, Zstandard, Tcl/Tk), and its Windows binary build carries Microsoft Distributable Code conditions. The complete, verbatim license file is reproduced in [`licenses/PSF-2.0.txt`](licenses/PSF-2.0.txt).
 
 > **Note on frontend assets:** `webapp/static/plotly.min.js` (plotly.js v3.0.1) bundles further permissively licensed libraries (e.g. d3 / regl / topojson / earcut); the table above lists only components whose individual license banner is retained in the bundle. The complete, verbatim composite license for maplibre-gl-js (including its mapbox-gl-js, glfx.js and d3-color portions) is reproduced in [`licenses/maplibre-gl-LICENSE.txt`](licenses/maplibre-gl-LICENSE.txt).
 

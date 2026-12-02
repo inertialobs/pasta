@@ -1,6 +1,6 @@
 <img width="4000" height="2000" alt="introducing" src="https://github.com/user-attachments/assets/9d74c8e1-1074-45a4-9312-db9ce1cd4e44" />
 
-[![License](https://img.shields.io/badge/License-GPL--v3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0.txt) [![Python](https://img.shields.io/badge/python-3.13%20%7C%203.14-blue)](https://www.python.org/) [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%28Debian%29%20x64-lightgrey)](https://www.microsoft.com/en-us/windows)
+[![License](https://img.shields.io/badge/License-GPL--v3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0.txt) [![Python](https://img.shields.io/badge/python-3.13-blue)](https://www.python.org/) [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20x64-lightgrey)](https://www.microsoft.com/en-us/windows)
 
 A configuration-driven MGA-1DSM gravity-assist trajectory optimization tool with a browser GUI: configure → parallel search → 3D visualization, all in one page — no Python scripting required.
 
@@ -30,7 +30,7 @@ Three ways to get PASTA:
 Grab the binary file from the [release page](https://github.com/inertialobs/pasta/releases) and it works out of the box.
 
 ### 2. Source via pip
-Requires Python 3.13 / 3.14. Notice that `pykep`/`pygmo` have no official Windows wheels on PyPI, so install them from the prebuilt wheel repository for 3.14 first:
+Requires Python 3.13. Notice that `pykep`/`pygmo` have no official Windows wheels on PyPI, so install the cp313 prebuilt wheels first:
 - Download the matching `pykep` and `pygmo` `.whl` from [inertialobs/pykep-pygmo-win-wheels/releases](https://github.com/inertialobs/pykep-pygmo-win-wheels/releases)
 - Then:
   ```bash
@@ -39,7 +39,7 @@ Requires Python 3.13 / 3.14. Notice that `pykep`/`pygmo` have no official Window
   pip install -r requirements.txt
   python main.py        # default http://127.0.0.1:8765
   ```
-> Notice that for Linux users, official pykep wheels may missing some files, and you can copy `pykep/trajopt/gym/tops/` to  `site-packages/pykep/trajopt/gym/` and download `de440s.bsp` into `site-packages/pykep/data/`
+
 ### 3. Source via conda
 Install `pykep`/`pygmo` through conda following the [official pykep docs](https://esa.github.io/pykep/), then install the remaining runtime deps and run from the project dir:
 ```bash

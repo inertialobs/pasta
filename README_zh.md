@@ -1,6 +1,6 @@
 <img width="4000" height="2000" alt="introducing" src="https://github.com/user-attachments/assets/9d74c8e1-1074-45a4-9312-db9ce1cd4e44" />
 
-[![License](https://img.shields.io/badge/License-GPL--v3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0.txt) [![Python](https://img.shields.io/badge/python-3.13%20%7C%203.14-blue)](https://www.python.org/) [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%28Debian%29%20x64-lightgrey)](https://www.microsoft.com/en-us/windows)
+[![License](https://img.shields.io/badge/License-GPL--v3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0.txt) [![Python](https://img.shields.io/badge/python-3.13-blue)](https://www.python.org/) [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20x64-lightgrey)](https://www.microsoft.com/en-us/windows)
 
 并行天体动力轨道分析求解器：配置驱动的 MGA-1DSM 弹弓轨道优化 GUI 工具。
 
@@ -29,7 +29,7 @@
 从 [release 页面](https://github.com/inertialobs/pasta/releases)下载开箱即用的二进制包
 
 ### 2. pip（源码运行）
-需要 Python 3.13 / 3.14。注意：PyPI 上没有 pykep / pygmo 的官方 Windows wheel，需先从 Python 3.14 的预编译 wheel 仓库下载安装：
+需要 Python 3.13。注意：PyPI 上没有 pykep / pygmo 的官方 Windows wheel，需先安装 cp313 预编译 wheel：
 - 从 [inertialobs/pykep-pygmo-win-wheels/releases](https://github.com/inertialobs/pykep-pygmo-win-wheels/releases) 下载对应 `pykep` 和 `pygmo` 的 `.whl`
 - 然后：
   ```bash
@@ -38,7 +38,7 @@
   pip install -r requirements.txt
   python main.py        # 默认 http://127.0.0.1:8765
   ```
-> 注意对于Linux用户, 官方的 pykep wheel 可能会缺失一些文件, 对此你可以复制pykep仓库中的 `pykep/trajopt/gym/tops/` 到 `site-packages/pykep/trajopt/gym/` 并下载 `de440s.bsp` 到 `site-packages/pykep/data/`
+
 ### 3. conda（源码运行）
 按 [pykep 官方文档](https://esa.github.io/pykep/) 通过 conda 安装 `pykep` / `pygmo`，再安装其余运行依赖并到项目目录运行：
 ```bash
