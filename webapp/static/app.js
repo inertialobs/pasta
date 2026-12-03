@@ -825,11 +825,6 @@ function setPresetLocked(locked) {
   state.presetLocked = !!locked;
   const body = $("presetBody");
   if (body) body.toggleAttribute("inert", !!locked);
-  const hint = $("presetLockHint");
-  if (hint) {
-    hint.textContent = "只读 · Fork 后可修改";
-    hint.classList.toggle("hidden", !locked);
-  }
   $("runBtn").disabled = !!locked;
 }
 
@@ -891,8 +886,6 @@ async function openJob(jid, { updateUrl = true, tab = null, animate = true } = {
   if (cfg) {
     fillTrajForm(cfg);
     $("forkBtn").classList.remove("hidden");
-  } else {
-    $("presetLockHint").textContent = "只读";
   }
   $("detailName").textContent = j.name || jid;
   setDocTitle(j.name || jid);
@@ -1183,6 +1176,11 @@ function updateJobDetail(j) {
   }
   setLogLayout(success);
   setLogText(j);
+  const cancel = $("cancelJobBtn");
+  if (cancel) {
+    cancel.classList.toggle("hidden", terminal);
+    cancel.disabled = terminal;
+  }
   if (terminal) stopPolling();
 }
 
@@ -1213,6 +1211,7 @@ function stopPolling() {
 
 /* 取消当前任务 */
 const cancelBtn = document.createElement("button");
+cancelBtn.id = "cancelJobBtn";
 cancelBtn.className = "ghost danger";
 cancelBtn.textContent = "取消当前任务";
 cancelBtn.onclick = async () => {

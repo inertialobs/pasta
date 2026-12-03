@@ -444,7 +444,6 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 .pane-head h2 { margin: 0; font-size: 20px; font-weight: 300; }
 .pane-sub { margin: 4px 0 0; color: var(--dim); font-size: 12px; }
 .preset-actions { display: flex; align-items: center; gap: 10px; }
-.lock-hint { color: var(--dim); font-size: 12px; }
 #presetBody[inert] { opacity: .82; }
 
 /* ---------- 预设 / 表单 ---------- */
