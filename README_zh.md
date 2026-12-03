@@ -10,6 +10,7 @@
 
 
 > English docs → [README.md](README.md)
+> 变更记录：[CHANGELOG.md](CHANGELOG.md)
 
 
 ## 特性

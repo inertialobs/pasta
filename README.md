@@ -7,6 +7,7 @@ A configuration-driven MGA-1DSM gravity-assist trajectory optimization tool with
 The name stands for *Parallel Astrodynamic Solver for Trajectory Analysis* — complex transfer trajectories look like tangled spaghetti.
 
 > 中文说明见 [README_zh.md](README_zh.md) · Chinese docs in `README_zh.md`
+> Changelog: [CHANGELOG.md](CHANGELOG.md)
 
 - **Frontend**：Local Web page (http://127.0.0.1:8765)
 - **Backend**：Flask + JobManager + per-job subprocess + multiprocessing parallel search (scan → refine → ballistic seed → wide/tight compress → pick best)
