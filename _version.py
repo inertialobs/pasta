@@ -1,4 +1,4 @@
-__version__ = '0.2.0'
+__version__ = '0.2.1'
 alpha = False
 
 try:
@@ -11,7 +11,7 @@ except ImportError:
 
 
 def describe() -> str:
-    """形如 '0.2.0+abc1234' / '0.2.0+abc1234.dirty' / '0.2.0'。"""
+    """形如 '0.2.1+abc1234' / '0.2.1+abc1234.dirty' / '0.2.1'。"""
     if commit:
         return f"{__version__}+{commit}{'.dirty' if dirty else ''}"
     return __version__

@@ -2,16 +2,30 @@
 
 All notable changes to PASTA. / PASTA 主要变更记录。
 
-## [Unreleased]
+## [0.2.1] - 2026-12-07
 
 ### Added / 新增
 
+- WebUI internationalization with `简体中文 (zh-CN)` and `English (en-US)`;
+  switch languages under **System settings → Interface**, default Chinese,
+  remembered per browser via `localStorage`. The English UI uses Mission
+  terminology for a submitted task, and Plotly chart body tags are localized.
+  / WebUI 国际化，支持 `简体中文 (zh-CN)` 与 `English (en-US)`；可在
+  **系统设置 → 界面** 切换语言，默认中文，按浏览器通过 `localStorage` 记忆。
+  英文界面中一次提交的“任务”统一称为 Mission，Plotly 图内的天体 TAG 同步本地化。
 - Global network proxy setting shared by all online features (currently JPL
   Horizons), with protocol (http/https/socks4/socks5) + Host + Port fields;
   useful when `ssd.jpl.nasa.gov` is unreachable but a local proxy is available.
   / 新增全局网络代理设置，所有在线功能共用（当前为 JPL Horizons），支持
   协议 (http/https/socks4/socks5) + Host + Port；适用于 `ssd.jpl.nasa.gov`
   无法直连但本地有代理的情况。
+
+### Changed / 变更
+
+- System settings are reorganized into WebUI and proxy groups. The external
+  ephemeris list fills the available modal height and scrolls internally.
+  / 系统设置重构为 WebUI 与代理两组；外部星历列表自动填充弹窗可用高度，
+  仅在列表内部滚动。
 
 ## [0.2.0] - 2026-12-04
 
