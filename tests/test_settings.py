@@ -26,6 +26,22 @@ def test_compute_validation_rejects_invalid_values():
             settings.update({field: value})
 
 
+def test_network_proxy_default_and_validation():
+    assert Settings()["network_proxy"] == ""
+
+    for value in ("127.0.0.1:7890", "http://127.0.0.1:7890",
+                  "https://proxy.example:8443", "socks5://127.0.0.1:1080",
+                  "socks4://127.0.0.1:1080"):
+        settings = Settings()
+        settings.update({"network_proxy": value})
+        assert settings["network_proxy"] == value
+
+    for value in ("ftp://proxy", "http://",
+                  "127.0.0.1:7890 extra", "http://127.0.0.1:notaport"):
+        with pytest.raises(ValueError):
+            Settings().update({"network_proxy": value})
+
+
 def test_failed_update_is_transactional():
     settings = Settings()
     original = dict(settings)

@@ -7,6 +7,7 @@ JPL Horizons / SBDB 取数: 搜索天体 -> 抓取日心状态 -> 写 SPK。
 - 星历: Horizons VECTORS (中心 SSB、ECLIPJ2000、km & km/s), 长跨度自动分段合并。
 - 写文件: SPK Type 9 (degree 5), 采样点=Horizons 输出 (TDB), 中间值由 SPICE 本地插值。
 - 物理参数: 从 Horizons 响应头解析 GM(km^3/s^2)->mu、RAD(km)->radius。
+- 代理: 统一走 orbcalc.net (settings["network_proxy"]), 与其它在线功能共用。
 """
 from __future__ import annotations
 
@@ -21,7 +22,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import MJD2000_MAX, MJD2000_MIN
+from . import MJD2000_MAX, MJD2000_MIN, net
 
 J2000_JD = 2451545.0
 ET0 = 43135.816087188054                  # et = mjd2000*86400 - ET0 (pykep mjd2000 定义)
@@ -59,7 +60,7 @@ def _get(url: str, timeout: int = 120, attempts: int = _RETRY_ATTEMPTS) -> str:
     last = None
     for i in range(attempts):
         try:
-            with urllib.request.urlopen(url, timeout=timeout) as r:
+            with net.urlopen(url, timeout) as r:
                 return r.read().decode("utf-8", "replace")
         except urllib.error.HTTPError as e:
             last = e

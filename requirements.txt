@@ -12,3 +12,4 @@ matplotlib==3.11.1
 spiceypy==8.2.0
 sgp4==2.27
 cloudpickle==3.1.2
+PySocks==1.7.1

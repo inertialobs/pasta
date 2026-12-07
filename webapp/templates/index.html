@@ -211,17 +211,29 @@
     <div class="modal-body">
       <!-- ---- 系统设置 ---- -->
       <div id="mpaneSettings" class="mpane active">
-        <h3>系统设置 (重启后生效)</h3>
-        <div id="sysLanWarnBanner" class="banner warn hidden">⚠ 监听 0.0.0.0：局域网内任何设备可访问且本工具无鉴权 — 仅限安全内网使用！</div>
-        <div class="checks">
-          <label><input type="checkbox" id="sysLan"> 开放到局域网 (监听 0.0.0.0)</label>
-          <p class="hint">选此项后 127.0.0.1 不再可用，任何局域网设备都能访问本页面。保存时会再次提示风险。</p>
+        <h3>系统设置</h3>
+        <div class="settings-block">
+          <div class="group-title">WebUI设置<span class="settings-note">重启后生效</span></div>
+          <div class="field"><label>Host</label><input id="sysHost" type="text" value="127.0.0.1"></div>
+          <div class="field"><label>Port</label><input id="sysPort" type="number" value="8765" min="0" max="65535"></div>
         </div>
-        <div class="field"><label>端口 port</label><input id="sysPort" type="number" value="8765" min="0" max="65535"></div>
+        <div class="settings-block">
+          <div class="group-title">代理设置</div>
+          <div class="field"><label>协议</label>
+            <select id="sysProxyScheme">
+              <option value="">不使用</option>
+              <option value="http">http</option>
+              <option value="https">https</option>
+              <option value="socks5">socks5</option>
+              <option value="socks4">socks4</option>
+            </select>
+          </div>
+          <div class="field"><label>Host</label><input id="sysProxyHost" type="text" placeholder="127.0.0.1"></div>
+          <div class="field"><label>Port</label><input id="sysProxyPort" type="number" min="1" max="65535" placeholder="7890"></div>
+        </div>
         <div class="checks">
           <label><input type="checkbox" id="sysOpenBrowser"> 启动时自动打开浏览器</label>
         </div>
-        <p class="hint">port=0 表示随机空闲端口。改动保存后需重启程序生效。</p>
         <div class="actions">
           <button id="sysSave" class="primary">保存</button>
         </div>

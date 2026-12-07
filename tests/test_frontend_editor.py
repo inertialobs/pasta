@@ -351,3 +351,58 @@ def test_ephemeris_search_download_delete(page, live_server):
     page.wait_for_function(
         "() => ![...document.querySelectorAll('#sysEphemList .eph-name')]"
         ".some(e => e.textContent.includes('ryugu.bsp'))")
+
+
+def test_settings_proxy_fields_roundtrip(page, live_server):
+    from orbcalc import COMPUTE_DEFAULTS
+
+    title, default_cfg = _evvejs_default()
+    saved = {}
+
+    def handler(route):
+        url = route.request.url.split("?", 1)[0].removeprefix(live_server)
+        method = route.request.method
+        if url == "/api/health":
+            return _json_route(route, {"host": "127.0.0.1", "port": 8765, "describe": "t", "lan": False})
+        if url == "/api/presets":
+            return _json_route(route, {title: default_cfg})
+        if url == "/api/compcfg":
+            return _json_route(route, {**COMPUTE_DEFAULTS, "jobs": 1, "era_step_d": 10})
+        if url == "/api/jobs":
+            return _json_route(route, [])
+        if url == "/api/bodies":
+            return _json_route(route, {"EARTH": {"label": "Earth", "note": "", "builtin": True}})
+        if url == "/api/sysconfig" and method == "GET":
+            return _json_route(route, {
+                "host": "0.0.0.0", "port": 9000, "open_browser": True,
+                "network_proxy": "socks5://127.0.0.1:7890",
+                "ephemerides": [], "ephemeris_span": [4000.0, 5000.0],
+                "ephemeris_options": []})
+        if url == "/api/sysconfig" and method == "POST":
+            saved.update(route.request.post_data_json)
+            return _json_route(route, {"saved": True})
+        return _json_route(route, {"error": "unexpected " + url}, status=404)
+
+    page.route("**/api/**", handler)
+    page.on("dialog", lambda d: d.accept())
+    page.goto(live_server)
+    page.wait_for_selector("#seqNodes .node-row")
+
+    page.locator("#sysOpen").click()
+    page.wait_for_selector("#sysModal:not(.hidden)")
+    assert page.locator("#sysHost").input_value() == "0.0.0.0"
+    assert page.locator("#sysPort").input_value() == "9000"
+    assert page.locator("#sysProxyScheme").input_value() == "socks5"
+    assert page.locator("#sysProxyHost").input_value() == "127.0.0.1"
+    assert page.locator("#sysProxyPort").input_value() == "7890"
+
+    page.locator("#sysProxyScheme").select_option("http")
+    page.locator("#sysProxyHost").fill("10.0.0.1")
+    page.locator("#sysProxyPort").fill("8080")
+    with page.expect_response(
+            lambda r: r.url.endswith("/api/sysconfig") and r.request.method == "POST"):
+        page.locator("#sysSave").click()
+
+    assert saved["host"] == "0.0.0.0"
+    assert saved["port"] == 9000
+    assert saved["network_proxy"] == "http://10.0.0.1:8080"

@@ -1541,22 +1541,44 @@ function showModalPane(pane) {
   $("mpaneSettings").classList.toggle("active", pane === "settings");
   $("mpaneEphemeris").classList.toggle("active", pane === "ephemeris");
   $("mpaneAbout").classList.toggle("active", pane === "about");
+  document.querySelector("#sysModal .modal-body")
+    .classList.toggle("eph-active", pane === "ephemeris");
 }
 function closeModal() { $("sysModal").classList.add("hidden"); }
+
+function splitProxyUrl(raw) {
+  raw = String(raw || "").trim();
+  if (!raw) return { scheme: "", host: "", port: "" };
+  let u;
+  try { u = new URL(raw.includes("://") ? raw : "http://" + raw); }
+  catch { return { scheme: "", host: "", port: "" }; }
+  return { scheme: (u.protocol || "").replace(":", "").toLowerCase(),
+           host: u.hostname, port: u.port };
+}
+
+function joinProxyUrl(scheme, host, port) {
+  if (!scheme) return "";
+  host = String(host || "").trim();
+  if (host.includes(":") && !host.startsWith("[")) host = `[${host}]`;
+  return `${scheme}://${host}${port ? ":" + port : ""}`;
+}
 
 async function loadSysConfig() {
   try {
     const s = await jfetch("/api/sysconfig");
-    $("sysLan").checked = (s.host === "0.0.0.0" || s.host === "::");
+    const p = splitProxyUrl(s.network_proxy);
+    $("sysHost").value = s.host || "127.0.0.1";
     $("sysPort").value = s.port;
     $("sysOpenBrowser").checked = !!s.open_browser;
+    $("sysProxyScheme").value = ["http", "https", "socks4", "socks5"].includes(p.scheme)
+      ? p.scheme : "";
+    $("sysProxyHost").value = p.host || "";
+    $("sysProxyPort").value = p.port || "";
     renderEphemerisList(s.ephemeris_options || [], s.ephemerides || []);
     showEphWarnings(s.ephemeris_options || [], s.ephemerides || []);
     $("sysHorizonsResults").innerHTML = "";
     $("sysHorizonsMsg").textContent = "";
     $("sysHorizonsDownload").disabled = true;
-    const bw = $("sysLanWarnBanner");
-    if (bw) bw.classList.toggle("hidden", !$("sysLan").checked);
   } catch (e) { console.error(e); }
 }
 
@@ -1761,22 +1783,27 @@ $("sysHorizonsDownload").addEventListener("click", async () => {
 });
 $("modalClose").addEventListener("click", closeModal);
 $("sysSave").addEventListener("click", async () => {
-  const lan = $("sysLan").checked;
-  if (lan && !confirm(
-      "⚠ 将监听 0.0.0.0 (开放到局域网):\n- 局域网内任何设备都能访问本页面\n- 本工具无任何鉴权\n- 仅限安全内网使用!\n\n确定保存并重启生效?")) return;
   try {
+    const scheme = $("sysProxyScheme").value;
+    const proxyHost = $("sysProxyHost").value.trim();
+    const proxyPort = $("sysProxyPort").value.trim();
+    if (scheme && (!proxyHost || !proxyPort)) {
+      alert("请填写代理 Host 和 Port");
+      return;
+    }
     const r = await fetch("/api/sysconfig", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        host: lan ? "0.0.0.0" : "127.0.0.1",
+        host: $("sysHost").value.trim() || "127.0.0.1",
         port: +$("sysPort").value,
         open_browser: $("sysOpenBrowser").checked,
+        network_proxy: joinProxyUrl(scheme, proxyHost, proxyPort),
       }),
     });
     const j = await r.json();
     if (!r.ok) { alert("保存失败: " + (j.error || r.statusText)); return; }
-    alert("已保存。需重启程序后生效 (host/port)。");
+    alert("已保存。代理立即生效；Host/Port 需重启程序后生效。");
     closeModal();
   } catch (e) { alert("保存失败: " + e.message); }
 });
@@ -1853,7 +1880,6 @@ document.addEventListener("pointermove", (e) => {
       el.addEventListener("click", openAbout);
       if (!ver) el.classList.add("hidden");
     }
-    if (h.lan) { const b = $("sysLanWarnBanner"); if (b) b.classList.remove("hidden"); }
   } catch (e) { console.error(e); }
   await loadBodies();
   await loadSysConfig();

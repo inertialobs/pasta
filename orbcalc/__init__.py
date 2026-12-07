@@ -59,7 +59,8 @@ LAMBERT_INDICES = (0, 1, 2)                  # 允许的 lambert_types 取值 (�
 
 # 系统字段 (Flask 服务)
 SYS_DEFAULTS = {"host": "127.0.0.1", "port": 8765, "open_browser": True,
-                "ephemerides": []}          # 已启用的外部星历 (ephemeris/*.bsp 文件名列表)
+                "ephemerides": [],           # 已启用的外部星历 (ephemeris/*.bsp 文件名列表)
+                "network_proxy": ""}         # 全局在线功能 HTTP(S) 代理 (留空则直连/用系统代理)
 
 # 计算字段 (任务的计算/并行参数; 每任务快照写入 runs/<jid>/config.json)
 COMPUTE_DEFAULTS = {

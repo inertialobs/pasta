@@ -41,7 +41,7 @@ import time
 import webbrowser
 from pathlib import Path
 
-from orbcalc import slog
+from orbcalc import net, slog
 from orbcalc.settings import settings
 
 
@@ -95,6 +95,10 @@ def main():
     if args.port is not None:
         settings.update({"port": args.port})
     settings.validate()
+    try:
+        net.install()                        # 全局代理 (环境变量/系统代理或 network_proxy)
+    except Exception as e:
+        slog.wrn(f"[net] 代理初始化失败, 暂用直连: {e}")
 
     host, port = settings["host"], settings["port"]
     is_lan = host in ("0.0.0.0", "::")

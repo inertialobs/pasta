@@ -2,6 +2,7 @@
 import copy
 import json
 import os
+import urllib.parse
 from pathlib import Path
 
 from . import COMPUTE_DEFAULTS, SYS_DEFAULTS, COMPUTE_FIELDS
@@ -63,6 +64,17 @@ class Settings(dict):
         eph = self["ephemerides"]
         if not isinstance(eph, list) or any(not isinstance(x, str) for x in eph):
             raise ValueError(f"ephemerides 应为字符串列表, 实际 {eph!r}")
+        proxy = str(self.get("network_proxy") or "").strip()
+        if proxy:
+            if any(c.isspace() for c in proxy):
+                raise ValueError(f"代理地址不能包含空白字符, 实际 {proxy!r}")
+            parsed = urllib.parse.urlsplit(proxy if "://" in proxy else "http://" + proxy)
+            try:
+                parsed.port                       # 触发非法端口校验
+            except ValueError:
+                raise ValueError(f"代理端口非法, 实际 {proxy!r}")
+            if parsed.scheme not in ("http", "https", "socks4", "socks5") or not parsed.hostname:
+                raise ValueError("代理协议应为 http/https/socks4/socks5")
         return True
 
     def update(self, d:dict):

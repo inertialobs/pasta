@@ -2,6 +2,17 @@
 
 All notable changes to PASTA. / PASTA 主要变更记录。
 
+## [Unreleased]
+
+### Added / 新增
+
+- Global network proxy setting shared by all online features (currently JPL
+  Horizons), with protocol (http/https/socks4/socks5) + Host + Port fields;
+  useful when `ssd.jpl.nasa.gov` is unreachable but a local proxy is available.
+  / 新增全局网络代理设置，所有在线功能共用（当前为 JPL Horizons），支持
+  协议 (http/https/socks4/socks5) + Host + Port；适用于 `ssd.jpl.nasa.gov`
+  无法直连但本地有代理的情况。
+
 ## [0.2.0] - 2026-12-04
 
 ### Added / 新增

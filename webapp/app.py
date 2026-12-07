@@ -25,7 +25,7 @@ from pathlib import Path
 
 from flask import Flask, jsonify, render_template, request, send_from_directory
 
-from orbcalc import COMPUTE_FIELDS, SYS_FIELDS, TRAJ_FIELDS, ephem, horizons, planets, slog
+from orbcalc import COMPUTE_FIELDS, SYS_FIELDS, TRAJ_FIELDS, ephem, horizons, net, planets, slog
 from orbcalc.config import TrajConfig, ensure_project_name, sanitize_name
 from orbcalc.settings import CONFIG_FILE, settings, resolve_compute
 
@@ -722,6 +722,7 @@ def create_app() -> Flask:
         body = request.get_json(force=True, silent=True) or {}
         try:
             settings.update(body)
+            net.install()                    # 代理设置保存后立即更新全局 opener
             settings.save_file()
             if "ephemerides" in body:
                 ephem.reset_cache()

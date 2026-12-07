@@ -69,8 +69,10 @@ pyinstaller build.spec           # output dist\pasta\pasta.exe (onedir)
 4. **Result card**：total TOF / total DSM / C3, per-leg details (flyby rp, DSM location), 3D plot + static image.
 5. **Job management**：running / queued / cancel / delete；closing the tab keeps the job running in the background；top-right「⏹」stops the backend.
 6. **Presets**：task-preset dropdown；loading fills the mission form (with load feedback)；「save as…」exports to `presets/*.json`. The compute form is backed by a single global config (`pasta.settings.json`), auto-saved on each submit.
-7. **System settings**：port, expose to LAN, auto-open browser.
+7. **System settings**：WebUI Host/Port, global proxy (protocol/Host/Port), auto-open browser.
 8. **External ephemeris**：put `*.bsp` into `ephemeris/`, enable kernels in **System settings → External ephemeris**, or search/download a small-body ephemeris from JPL Horizons (see below).
+>Network note: the JPL Horizons host `ssd.jpl.nasa.gov` may be unreachable from some networks (e.g. parts of mainland China): search still works but downloads time out. Under **System settings → Proxy**, choose a protocol (http/https/socks4/socks5) and fill in Host/Port (e.g. http · `127.0.0.1` · `7890`, effective immediately and shared by all online features); leave the protocol unset to connect directly or use the `HTTP(S)_PROXY` environment variables / system proxy.
+
 >Note: For DE441 use the official split `de441_part-1.bsp` + `de441_part-2.bsp`; a merged >2 GB file cannot be read and are excluded from the body list.
 
 ## Architecture

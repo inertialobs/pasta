@@ -521,6 +521,9 @@ details.main-panel > .form-group:first-of-type { border-top: 0; }
 .checks label { display: inline-flex; align-items: center; gap: 6px; margin: 4px 16px 4px 0; font-size: 13px; }
 .checks input[type="number"] { width: 88px; height: 28px; }
 .hint { margin: 4px 0; color: var(--dim); font-size: 11.5px; }
+.settings-block { margin: 0 0 18px; }
+.settings-block .field { margin: 6px 0; }
+.settings-note { margin-left: 6px; color: var(--dim); font-size: 11.5px; font-weight: 400; }
 .preset-inline { display: flex; align-items: center; gap: 8px; margin: 12px 0; padding: 0; flex-wrap: wrap; }
 .preset-inline label { flex-shrink: 0; color: var(--dim); font-size: 12.5px; }
 .preset-inline select {
@@ -847,8 +850,12 @@ th .seg { vertical-align: middle; }
 .side-item:hover { background: var(--hover); }
 .side-item.active { background: var(--acc); border-color: var(--acc); color: #fff; font-weight: 600; }
 .modal-body { flex: 1; min-width: 0; padding: 18px 22px; overflow: auto; }
+.modal-body.eph-active { overflow: hidden; }
 .mpane { display: none; }
 .mpane.active { display: block; }
+#mpaneEphemeris.active { display: flex; flex-direction: column; height: 100%; }
+#mpaneEphemeris.active > * { flex: 0 0 auto; }
+#mpaneEphemeris.active .ephem-list { flex: 1 1 auto; min-height: 0; max-height: none; }
 .sub { color: var(--dim); font-size: 12px; }
 
 /* 关于 */

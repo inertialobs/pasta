@@ -262,3 +262,80 @@ def test_fetch_wraps_chunk_error(monkeypatch):
     monkeypatch.setattr(horizons, "_get_vectors", boom)
     with pytest.raises(RuntimeError, match="第 1/1 段请求失败"):
         horizons.fetch("1;", 0, 100, 5)
+
+
+def test_net_urlopen_uses_configured_proxy(monkeypatch):
+    from orbcalc import net
+    from orbcalc.settings import settings
+
+    monkeypatch.setitem(settings, "network_proxy", "127.0.0.1:7890")
+    seen = {}
+
+    class FakeOpener:
+        def open(self, url, timeout=None):
+            seen["url"], seen["timeout"] = url, timeout
+            return _Resp(b"ok")
+
+    def fake_build_opener(handler):
+        seen["handler"] = handler
+        return FakeOpener()
+
+    monkeypatch.setattr(net.urllib.request, "build_opener", fake_build_opener)
+    assert net.proxy_url() == "http://127.0.0.1:7890"
+    assert net.urlopen("http://x", 7).read() == b"ok"
+    assert seen["url"] == "http://x" and seen["timeout"] == 7
+    assert seen["handler"].proxies["http"] == "http://127.0.0.1:7890"
+    assert seen["handler"].proxies["https"] == "http://127.0.0.1:7890"
+
+
+def test_net_urlopen_without_proxy_uses_default_opener(monkeypatch):
+    from orbcalc import net
+    from orbcalc.settings import settings
+
+    monkeypatch.setitem(settings, "network_proxy", "")
+    called = {}
+
+    def fake_urlopen(url, timeout=None):
+        called["url"], called["timeout"] = url, timeout
+        return _Resp(b"ok")
+
+    monkeypatch.setattr(net.urllib.request, "urlopen", fake_urlopen)
+    assert net.urlopen("http://x", 5).read() == b"ok"
+    assert called == {"url": "http://x", "timeout": 5}
+
+
+def test_net_routes_socks_to_socks_opener(monkeypatch):
+    from orbcalc import net
+
+    calls = []
+
+    def fake_socks_opener(proxy):
+        calls.append(proxy)
+        return "socks-opener"
+
+    monkeypatch.setattr(net, "_socks_opener", fake_socks_opener)
+    assert net.build_opener("socks5://127.0.0.1:1080") == "socks-opener"
+    assert net.build_opener("socks4://127.0.0.1:1080") == "socks-opener"
+    assert calls == ["socks5://127.0.0.1:1080", "socks4://127.0.0.1:1080"]
+
+
+def test_net_install_sets_global_opener(monkeypatch):
+    from orbcalc import net
+
+    seen = {}
+
+    class FakeOpener:
+        pass
+
+    def fake_build_opener(proxy=None):
+        seen["proxy"] = proxy
+        return FakeOpener()
+
+    def fake_install(opener):
+        seen["opener"] = opener
+
+    monkeypatch.setattr(net, "build_opener", fake_build_opener)
+    monkeypatch.setattr(net.urllib.request, "install_opener", fake_install)
+    net.install("http://127.0.0.1:7890")
+    assert seen["proxy"] == "http://127.0.0.1:7890"
+    assert isinstance(seen["opener"], FakeOpener)

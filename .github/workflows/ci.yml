@@ -58,6 +58,7 @@ jobs:
             matplotlib=3.11.1
             spiceypy=8.2.0
             cloudpickle=3.1.2
+            pysocks=1.7.1
           cache-environment: true
       - name: Install test dependencies
         run: micromamba run -n pasta python -m pip install -r requirements-dev.txt
