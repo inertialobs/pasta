@@ -33,20 +33,59 @@ function fmtTS(epochSec) {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
+/* ---------- i18n ---------- */
+const LANG_STORE = "pasta.lang";
+
+function storedLocale() {
+  try { return localStorage.getItem(LANG_STORE); } catch (e) { return null; }
+}
+function storeLocale(locale) {
+  try { localStorage.setItem(LANG_STORE, locale); } catch (e) { /* ignore */ }
+}
+function t(key, vars) {
+  let s = PASTA_I18N.get(state.locale, key);
+  if (vars) {
+    s = String(s).replace(/\{(\w+)\}/g, (m, k) =>
+      Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m);
+  }
+  return s;
+}
+function translate(root) {
+  const scope = root || document;
+  scope.querySelectorAll("[data-i18n]").forEach(el => {
+    el.textContent = t(el.dataset.i18n);
+  });
+  scope.querySelectorAll("[data-i18n-title]").forEach(el => {
+    el.setAttribute("title", t(el.dataset.i18nTitle));
+  });
+  scope.querySelectorAll("[data-i18n-placeholder]").forEach(el => {
+    el.setAttribute("placeholder", t(el.dataset.i18nPlaceholder));
+  });
+  scope.querySelectorAll("[data-i18n-aria-label]").forEach(el => {
+    el.setAttribute("aria-label", t(el.dataset.i18nAriaLabel));
+  });
+}
+function statusLabel(status) {
+  const s = String(status || "unknown");
+  const key = `status.${s}`;
+  const out = PASTA_I18N.get(state.locale, key);
+  return out === key ? s : out;
+}
+function bodyNoteText(note) {
+  if (note === "μ = 0") return t("bodyNote.noPhysics");
+  if (note === "外部星历") return t("bodyNote.externalKernel");
+  return note || "";
+}
+
 /* ---------- 行星注册表 (与 orbcalc/planets.py 一致) ---------- */
 const PLANETS = {
-  MERCURY: { label: "Mercury 水星", note: "安全高度 200 km" },
-  VENUS:   { label: "Venus 金星",   note: "≥ 200 km" },
-  EARTH:   { label: "Earth 地球",   note: "≥ 200 km" },
-  MARS:    { label: "Mars 火星",    note: "≥ 200 km" },
-  JUPITER: { label: "Jupiter 木星", note: "≥ 2R<br>71492 km" },
-  SATURN:  { label: "Saturn 土星",  note: "≥ 2R<br>58232 km" },
-  URANUS:  { label: "Uranus 天王星", note: "到达节点 (无飞掠判定)" },
-  NEPTUNE: { label: "Neptune 海王星", note: "≥ 2R<br>24622 km" },
+  MERCURY: true, VENUS: true, EARTH: true, MARS: true,
+  JUPITER: true, SATURN: true, URANUS: true, NEPTUNE: true,
 };
 
 /* ---------- 状态 ---------- */
 const state = {
+  locale: PASTA_I18N.normalize(storedLocale() || PASTA_I18N.DEFAULT),
   jobs: [], presets: null,
   activeJobId: null, forkSourceId: null, presetLocked: false,
   pollTimer: null, listTimer: null,
@@ -60,7 +99,11 @@ const state = {
   timeMode: "elapsed", dsmMode: "total", arriveMode: "elapsed", lastResult: null,
   bodies: null,
   jobSearch: "",
+  newJobFork: false,
+  sysConfig: null,
+  horizonsResults: null,
 };
+document.documentElement.lang = state.locale;
 
 /* ============================================================
  * 预设与配置表单
@@ -133,17 +176,17 @@ function fillCompForm(cfg) {
 
 /* ---------- 序列节点编辑器 ---------- */
 const LAMBERT_TYPES = [
-  { tag: "1/2", title: "单圈转移 (类型 1/2, 解 #0)" },
-  { tag: "3",   title: "一圈低能转移 (类型 3, 解 #1)" },
-  { tag: "4",   title: "一圈高能转移 (类型 4, 解 #2)" },
+  { tag: "1/2", key: "lambert.type0" },
+  { tag: "3",   key: "lambert.type1" },
+  { tag: "4",   key: "lambert.type2" },
 ];
 
 function setLegLambert(btn, lam) {
   const k = Number.isInteger(lam) && lam >= 0 && lam < LAMBERT_TYPES.length ? lam : 0;
-  const t = LAMBERT_TYPES[k];
+  const lt = LAMBERT_TYPES[k];
   btn.dataset.lam = String(k);
-  btn.textContent = t.tag;
-  btn.title = `${t.title}, 点击切换`;
+  btn.textContent = lt.tag;
+  btn.title = `${t(lt.key)}, ${t("lambert.clickToCycle")}`;
 }
 
 function makeNodeRow(tag) {
@@ -153,17 +196,17 @@ function makeNodeRow(tag) {
     <span class="node-pick">
       <input class="node-tag" data-k="tag" data-tag="${escapeHtml(tag)}"
              value="${escapeHtml(bodyLabel(tag))}" autocomplete="off"
-             spellcheck="false" title="输入星体名检索">
+             spellcheck="false" title="${t("preset.nodeSearch")}">
       <div class="node-menu hidden"></div>
     </span>
     <span class="node-settings" data-k="settings">
       <span class="node-safe">${bodyNote(tag)}</span>
     </span>
     <span class="node-moves">
-      <button class="node-move up" title="上移">↑</button>
-      <button class="node-move dn" title="下移">↓</button>
+      <button class="node-move up" title="${t("preset.moveUp")}">↑</button>
+      <button class="node-move dn" title="${t("preset.moveDown")}">↓</button>
     </span>
-    <button class="node-del" title="删除节点">✕</button>`;
+    <button class="node-del" title="${t("preset.deleteNode")}">✕</button>`;
   return row;
 }
 
@@ -195,14 +238,14 @@ function bodyTags() {
     ? Object.keys(state.bodies) : Object.keys(PLANETS);
 }
 function bodyLabel(tag) {
-  if (PLANETS[tag]) return PLANETS[tag].label;
+  if (PLANETS[tag]) return t(`planet.${tag}.name`);
   const b = state.bodies && state.bodies[tag];
   return (b && b.label) ? b.label : tag;
 }
 function bodyNote(tag) {
-  if (PLANETS[tag]) return PLANETS[tag].note;
+  if (PLANETS[tag]) return t(`planet.${tag}.note`);
   const b = state.bodies && state.bodies[tag];
-  return (b && b.note) ? b.note : "";
+  return b ? bodyNoteText(b.note) : "";
 }
 async function loadBodies() {
   try { state.bodies = await jfetch("/api/bodies"); } catch (e) { state.bodies = null; }
@@ -243,7 +286,7 @@ function openMenu(inp, q = "") {
   menu.innerHTML = items.length
     ? items.map(tag =>
         `<div class="opt" data-tag="${escapeHtml(tag)}">${escapeHtml(bodyLabel(tag))}</div>`).join("")
-    : `<div class="opt empty">无匹配</div>`;
+    : `<div class="opt empty">${t("preset.noMatch")}</div>`;
   menu.classList.remove("hidden");
   setActive(menu, menuOpts(menu).findIndex(o => o.dataset.tag === inp.dataset.tag));
 }
@@ -322,7 +365,8 @@ function buildTofTable(nLegs) {
   const tb = $("tofTable");
   tb.innerHTML = "";
   const tbl = document.createElement("table");
-  tbl.innerHTML = "<tr><th>区间</th><th>类型</th><th>最小 (d)</th><th>最大 (d)</th></tr>";
+  tbl.innerHTML = `<tr><th>${t("preset.tofLeg")}</th><th>${t("preset.tofType")}</th>` +
+    `<th>${t("preset.tofMin")}</th><th>${t("preset.tofMax")}</th></tr>`;
   let lastCfg = {};
   try { lastCfg = JSON.parse($("cfgJsonBox").value || "{}") || {}; } catch (e) { lastCfg = {}; }
   const def = defaultTofBounds(nLegs);
@@ -382,7 +426,7 @@ function buildEraTable(eras) {
     row.innerHTML = `<input data-k="a" type="date" value="${a}">
       <span>→</span>
       <input data-k="b" type="date" value="${b}">
-      <button class="era-del" title="删除窗口" ${arr.length <= 1 ? "disabled" : ""}>✕</button>`;
+      <button class="era-del" title="${t("preset.eraDelete")}" ${arr.length <= 1 ? "disabled" : ""}>✕</button>`;
     eb.appendChild(row);
   });
 }
@@ -431,7 +475,7 @@ function collectConfig() {
 /* ---------- 事件绑定 (序列/era 编辑 / 预设 / 配置) ---------- */
 $("nodeAdd").addEventListener("click", () => {
   const rows = [...document.querySelectorAll("#seqNodes .node-row")];
-  if (rows.length >= 10) { alert("序列最多 10 个节点"); return; }
+  if (rows.length >= 10) { alert(t("preset.maxNodesAlert")); return; }
   const row = makeNodeRow("VENUS");
   $("seqNodes").appendChild(row);
   refreshSeqRoles();
@@ -581,7 +625,7 @@ $("presetSelect").addEventListener("change", async () => {
 });
 async function savePreset() {
   const name = $("cfgName").value.trim();
-  if (!name) { alert("保存预设前请填写预设名"); return; }
+  if (!name) { alert(t("preset.presetNameRequired")); return; }
   try {
     const r = await fetch("/api/presets", {
       method: "POST",
@@ -589,16 +633,16 @@ async function savePreset() {
       body: JSON.stringify({ name, config: collectConfig() }),
     });
     const j = await r.json();
-    if (!r.ok) { alert("保存失败: " + (j.error || r.statusText)); return; }
-    alert("任务预设已保存: " + j.saved);
+    if (!r.ok) { alert(t("common.saveFailed") + (j.error || r.statusText)); return; }
+    alert(t("preset.saved") + j.saved);
     loadPresets();
-  } catch (e) { alert("保存失败: " + e.message); }
+  } catch (e) { alert(t("common.saveFailed") + e.message); }
 }
 $("presetSave").addEventListener("click", savePreset);
 
 function updateConfigJson() {
   try { $("cfgJsonBox").value = JSON.stringify(collectConfig(), null, 2); }
-  catch (e) { $("cfgJsonBox").value = "配置错误: " + e.message; }
+  catch (e) { $("cfgJsonBox").value = t("preset.configError") + e.message; }
 }
 ["cfgName", "cfgDsmLimit", "cfgVinfL", "cfgVinfH",
  "cfgEtaL", "cfgEtaH", "cfgRpUb", "cfgJobs",
@@ -645,6 +689,7 @@ function animateView(el, direction) {
 }
 function setView(name, { animate = false, direction = null } = {}) {
   state.view = name;
+  if (name === "history") state.newJobFork = false;
   const history = $("viewHistory");
   const detail = $("viewDetail");
   const target = name === "history" ? history : detail;
@@ -657,7 +702,6 @@ function setView(name, { animate = false, direction = null } = {}) {
   syncListPolling();
 }
 
-const BASE_TITLE = document.title;
 const DETAIL_TABS = new Set(["preset", "data", "plot"]);
 
 function tabFromUrl() {
@@ -690,7 +734,7 @@ function hideRouteNotice() {
   if (el) el.classList.add("hidden");
 }
 function setDocTitle(name) {
-  document.title = name ? `${name} · PASTA` : BASE_TITLE;
+  document.title = name ? `${name} · PASTA` : t("app.title");
 }
 
 function isTerminal(j) {
@@ -710,7 +754,7 @@ function jobCardHtml(j) {
   const jid = String(j.job_id || "");
   const status = j.status || "unknown";
   const seq = seqShort(j);
-  const name = escapeHtml(j.name || jid || "未命名任务");
+  const name = escapeHtml(j.name || jid || t("history.unnamedJob"));
   const c3 = j.c3 != null ? `${fmt(j.c3, 2)} km²/s²` : "–";
   const dsm = j.dsm_total_ms != null ? `${fmt(j.dsm_total_ms, 1)} m/s` : "–";
   const launch = j.launch_iso ? String(j.launch_iso).slice(0, 10) : "–";
@@ -723,19 +767,19 @@ function jobCardHtml(j) {
   return `<article class="job-card" data-jid="${escAttr(jid)}">
     <div class="job-thumb${failed ? " noimg" : ""}">
       ${thumb}
-      <div class="job-thumb-fallback"><small>暂无轨迹图</small></div>
+      <div class="job-thumb-fallback"><small>${t("history.noThumb")}</small></div>
       <span class="job-seq">${escapeHtml(seq)}</span>
-      <span class="badge ${status}">${escapeHtml(status)}</span>
+      <span class="badge ${status}">${escapeHtml(statusLabel(status))}</span>
     </div>
     <div class="job-body">
       <div class="job-title-row">
         <span class="job-name" title="${name}">${name}</span>
-        <button class="job-del" title="删除任务 (含产物)">✕</button>
+        <button class="job-del" title="${t("history.deleteTitle")}">✕</button>
       </div>
       <div class="job-stats">
-        <div><span class="k">C3</span><span class="v">${c3}</span></div>
-        <div><span class="k">DSM</span><span class="v">${dsm}</span></div>
-        <div><span class="k">Launch</span><span class="v">${launch}</span></div>
+        <div><span class="k">${t("job.c3")}</span><span class="v">${c3}</span></div>
+        <div><span class="k">${t("job.dsm")}</span><span class="v">${dsm}</span></div>
+        <div><span class="k">${t("job.launch")}</span><span class="v">${launch}</span></div>
       </div>
       <div class="job-meta">${escapeHtml(meta.join(" · "))}</div>
     </div>
@@ -751,16 +795,16 @@ function renderJobGrid() {
     seqShort(j).toLowerCase().includes(q)) : all;
   if (!all.length) {
     box.innerHTML = `<div class="empty-state">
-      <h3>暂无历史任务</h3>
-      <p>点击“新建任务”开始配置一次轨道计算。</p>
-      <button class="primary empty-new">＋ 新建任务</button>
+      <h3>${t("history.emptyTitle")}</h3>
+      <p>${t("history.emptyHint")}</p>
+      <button class="primary empty-new">${t("history.emptyAction")}</button>
     </div>`;
     return;
   }
   if (!jobs.length) {
     box.innerHTML = `<div class="empty-state">
-      <h3>未找到匹配任务</h3>
-      <p>尝试其他任务名或序列简写。</p>
+      <h3>${t("history.noMatchTitle")}</h3>
+      <p>${t("history.noMatchHint")}</p>
     </div>`;
     return;
   }
@@ -813,6 +857,7 @@ async function showHistory({ updateUrl = true, animate = true } = {}) {
   stopPolling();
   state.activeJobId = null;
   state.forkSourceId = null;
+  state.newJobFork = false;
   $("detailName").textContent = "";
   setDocTitle("");
   hideRouteNotice();
@@ -837,8 +882,9 @@ async function openNewJob({ updateUrl = true, tab = null, replaceUrl = false, an
   resetDetailPanes();
   setPresetLocked(false);
   hideRouteNotice();
-  $("detailName").textContent = "新建任务";
-  setDocTitle("新建任务");
+  state.newJobFork = false;
+  $("detailName").textContent = t("detail.newJob");
+  setDocTitle(t("detail.newJob"));
   $("forkBtn").classList.add("hidden");
   setView("detail", { animate, direction: "right" });
   await loadPresets();
@@ -879,7 +925,7 @@ async function openJob(jid, { updateUrl = true, tab = null, animate = true } = {
   } catch (e) {
     await showHistory({ updateUrl: false, animate: false });
     navigateTo("/", true);
-    showRouteNotice("任务不存在或已删除");
+    showRouteNotice(t("notice.jobMissing"));
     return false;
   }
   if (state.activeJobId !== jid) return false;
@@ -909,8 +955,9 @@ function forkCurrent() {
   resetDetailPanes();
   setPresetLocked(false);
   hideRouteNotice();
-  $("detailName").textContent = "新建任务（分支）";
-  setDocTitle("新建任务");
+  state.newJobFork = true;
+  $("detailName").textContent = t("detail.newJobFork");
+  setDocTitle(t("detail.newJob"));
   $("forkBtn").classList.add("hidden");
   updateConfigJson();
   switchDetailTab("preset", { syncUrl: false });
@@ -918,14 +965,14 @@ function forkCurrent() {
 }
 
 async function deleteJob(jid) {
-  if (!confirm(`确定删除任务 ${jid}？\n产物 (log/result/plot) 会被一并删除。`)) return;
+  if (!confirm(t("confirm.deleteJob", { jid }))) return;
   try {
     const r = await fetch(`/api/jobs/${encodeURIComponent(jid)}`, { method: "DELETE" });
-    if (!r.ok) { alert("删除失败: " + r.status); return; }
+    if (!r.ok) { alert(t("common.deleteFailed") + r.status); return; }
     state.failedImages.delete(jid);
     if (state.activeJobId === jid) await showHistory();
     else await loadJobList();
-  } catch (e) { alert("删除失败: " + e.message); }
+  } catch (e) { alert(t("common.deleteFailed") + e.message); }
 }
 
 $("jobGrid").addEventListener("click", (e) => {
@@ -1007,7 +1054,7 @@ function switchDetailTab(tab, { syncUrl = true, animate = true } = {}) {
   if (tab === "plot") {
     setTimeout(() => {
       if (!state.activeJobId) {
-        $("chart").innerHTML = "<p>提交任务后显示轨迹图</p>";
+        $("chart").innerHTML = `<p>${t("plot.noJob")}</p>`;
         return;
       }
       if (state.plottedJobId !== state.activeJobId) renderPlot(state.activeJobId);
@@ -1053,7 +1100,7 @@ async function applyRoute({ animate = false } = {}) {
   }
   await showHistory({ updateUrl: false, animate });
   navigateTo("/", true);
-  showRouteNotice("页面不存在，已返回历史任务");
+  showRouteNotice(t("notice.pageMissing"));
 }
 window.addEventListener("popstate", () => { applyRoute({ animate: true }); });
 
@@ -1079,7 +1126,7 @@ async function submitJob() {
   if (state.busy) return;
   let cfg;
   try { cfg = collectConfig(); }
-  catch (e) { alert("配置无效: " + e.message); return; }
+  catch (e) { alert(t("error.invalidConfig") + e.message); return; }
   state.busy = true;
   $("runBtn").disabled = true;
   try {
@@ -1089,10 +1136,10 @@ async function submitJob() {
       body: JSON.stringify({ config: cfg, jobs: cfg.jobs }),
     });
     const j = await r.json();
-    if (!r.ok) { alert("提交失败: " + (j.error || r.statusText)); return; }
+    if (!r.ok) { alert(t("error.submitFailed") + (j.error || r.statusText)); return; }
     await loadJobList();
     await openJob(j.job_id);
-  } catch (e) { alert("提交失败: " + e.message); }
+  } catch (e) { alert(t("error.submitFailed") + e.message); }
   finally { state.busy = false; $("runBtn").disabled = state.presetLocked; }
 }
 $("runBtn").addEventListener("click", submitJob);
@@ -1105,7 +1152,7 @@ function resetDetailPanes() {
   $("flybyTable").innerHTML = "";
   $("jobStateBar").innerHTML = "";
   $("chart").innerHTML = "";
-  $("logBox").textContent = "（提交任务后显示）";
+  $("logBox").textContent = t("data.logPlaceholder");
   $("logMeta").textContent = "";
   state.logFollow = true;
   const sec = $("logSection");
@@ -1115,11 +1162,14 @@ function resetDetailPanes() {
 }
 
 function renderStateBar(j) {
-  const bits = [`<span class="badge ${j.status || "unknown"}">${escapeHtml(j.status || "unknown")}</span>`];
+  const rawStatus = j.status || "unknown";
+  const bits = [`<span class="badge ${rawStatus}">${escapeHtml(statusLabel(rawStatus))}</span>`];
   if (j.name) bits.push(escapeHtml(j.name));
   if (j.seq_short) bits.push(escapeHtml(j.seq_short));
-  if (j.elapsed_s != null) bits.push(`耗时 ${j.elapsed_s} s`);
-  if (j.jobs != null) bits.push(`${j.jobs} workers`);
+  if (j.elapsed_s != null) bits.push(t("data.elapsed", { s: j.elapsed_s }));
+  if (j.jobs != null) {
+    bits.push(t(j.jobs === 1 ? "data.workersOne" : "data.workers", { n: j.jobs }));
+  }
   $("jobStateBar").innerHTML = bits.join('<span class="dot">·</span>');
 }
 
@@ -1127,7 +1177,8 @@ function setLogText(j) {
   const box = $("logBox");
   box.textContent = (j.log_tail || []).join("\n");
   const n = j.log_len != null ? j.log_len : (j.log_tail || []).length;
-  $("logMeta").textContent = n ? `${n} 行` : "";
+  $("logMeta").textContent = n
+    ? t(n === 1 ? "data.logLinesOne" : "data.logLines", { n }) : "";
   if ($("logSection").open && state.logFollow) {
     requestAnimationFrame(() => { box.scrollTop = box.scrollHeight; });
   }
@@ -1213,7 +1264,7 @@ function stopPolling() {
 const cancelBtn = document.createElement("button");
 cancelBtn.id = "cancelJobBtn";
 cancelBtn.className = "ghost danger";
-cancelBtn.textContent = "取消当前任务";
+cancelBtn.textContent = "";
 cancelBtn.onclick = async () => {
   if (!state.activeJobId) return;
   try {
@@ -1225,37 +1276,44 @@ $("logActions").appendChild(cancelBtn);
 /* ============================================================
  * 结果渲染
  * ============================================================ */
-async function renderResult(jid) {
-  let r;
-  try { r = await jfetch(`/api/jobs/${encodeURIComponent(jid)}/result.json`); }
-  catch (e) { return; }
-  if (state.activeJobId !== jid) return;
+function renderSummaryCards(r) {
   const cards = $("summaryCards");
   if (r.status && r.status !== "ok") {
-    cards.innerHTML = `<div class="card bad"><div class="k">状态</div>
-      <div class="v">${escapeHtml(r.status)}</div></div>
-      <div class="card wide"><div class="k">说明</div>
-      <div class="v">${escapeHtml(r.error || "无可行解，未生成轨迹")}</div></div>`;
-    state.lastResult = null;
-    state.resultJobId = jid;
-    $("legTable").innerHTML = "";
-    $("flybyTable").innerHTML = "";
-    $("chart").innerHTML = "<p>无可行解，无轨迹图</p>";
+    cards.innerHTML = `<div class="card bad"><div class="k">${t("data.status")}</div>
+      <div class="v">${escapeHtml(statusLabel(r.status))}</div></div>
+      <div class="card wide"><div class="k">${t("data.details")}</div>
+      <div class="v">${escapeHtml(r.error || t("data.noSolution"))}</div></div>`;
     return;
   }
   const c3 = r.c3 != null ? r.c3
     : (r.vinf_launch_kmps != null ? Math.pow(r.vinf_launch_kmps, 2) : null);
   cards.innerHTML = `
-    <div class="card ${r.dsm_ok ? "ok" : "bad"}"><div class="k">总飞行时间</div>
+    <div class="card ${r.dsm_ok ? "ok" : "bad"}"><div class="k">${t("data.totalTof")}</div>
       <div class="v">${fmt(r.tof_yr, 3)} yr (${fmt(r.tof_d, 1)} d)</div></div>
-    <div class="card ${r.dsm_ok ? "ok" : "bad"}"><div class="k">总 DSM</div>
+    <div class="card ${r.dsm_ok ? "ok" : "bad"}"><div class="k">${t("data.totalDsm")}</div>
       <div class="v">${fmt(r.dsm_total_ms, 1)} m/s</div></div>
-    <div class="card ${r.dsm_ok ? "ok" : "bad"}"><div class="k">发射 C3</div>
+    <div class="card ${r.dsm_ok ? "ok" : "bad"}"><div class="k">${t("data.launchC3")}</div>
       <div class="v">${fmt(c3, 2)} km²/s²</div></div>
-    <div class="card wide"><div class="k">发射</div>
+    <div class="card wide"><div class="k">${t("data.launch")}</div>
       <div class="v">${r.launch_iso ? r.launch_iso.slice(0, 10) : "–"}<br>v∞ ${fmt(r.vinf_launch_kmps, 4)} km/s</div></div>
-    <div class="card wide"><div class="k">到达</div>
+    <div class="card wide"><div class="k">${t("data.arrival")}</div>
       <div class="v">${r.arrival_iso ? r.arrival_iso.slice(0, 10) : "–"}<br>v∞ ${fmt(r.vinf_arrival_kmps, 4)} km/s</div></div>`;
+}
+
+async function renderResult(jid) {
+  let r;
+  try { r = await jfetch(`/api/jobs/${encodeURIComponent(jid)}/result.json`); }
+  catch (e) { return; }
+  if (state.activeJobId !== jid) return;
+  renderSummaryCards(r);
+  if (r.status && r.status !== "ok") {
+    state.lastResult = r;
+    state.resultJobId = jid;
+    $("legTable").innerHTML = "";
+    $("flybyTable").innerHTML = "";
+    $("chart").innerHTML = `<p>${t("data.noSolutionPlot")}</p>`;
+    return;
+  }
   state.lastResult = r;
   state.resultJobId = jid;
   renderTables();
@@ -1273,11 +1331,11 @@ function renderTables() {
 
   const legs = r.legs || [];
   const legHeads = [
-    "从", "到",
+    t("data.from"), t("data.to"),
     `<span class="tool-label">DSM</span>` +
-      segHtml("timeMode", [["elapsed", "T+"], ["datetime", "Datetime"]]),
+      segHtml("timeMode", [["elapsed", "T+"], ["datetime", t("data.datetime")]]),
     `<span class="tool-label">Delta-v</span>` +
-      segHtml("dsmMode", [["total", "Total"], ["rtn", "RTN"], ["rpn", "RPN"]]),
+      segHtml("dsmMode", [["total", t("data.total")], ["rtn", "RTN"], ["rpn", "RPN"]]),
   ];
   const legRows = legs.map(l => {
     const out = [l.from, l.to];
@@ -1299,15 +1357,15 @@ function renderTables() {
     }
     return out;
   });
-  $("legTable").innerHTML = "<h3>转移信息</h3>" + tableHtml(legHeads, legRows);
+  $("legTable").innerHTML = `<h3>${t("data.transferInfo")}</h3>` + tableHtml(legHeads, legRows);
 
   const arriveMode = state.arriveMode;
   const fly = r.flybys || [];
   const flyHeads = [
-    "天体",
-    `<span class="tool-label">到达时间</span>` +
-      segHtml("arriveMode", [["elapsed", "T+"], ["datetime", "Datetime"]]),
-    "rp (R)", "低点高度 (km)",
+    t("data.body"),
+    `<span class="tool-label">${t("data.arrivalTime")}</span>` +
+      segHtml("arriveMode", [["elapsed", "T+"], ["datetime", t("data.datetime")]]),
+    "rp (R)", t("data.periapsisAlt"),
   ];
   const flyWhen = (iso, elapsed) => arriveMode === "elapsed"
     ? fmtElapsed(elapsed)
@@ -1323,8 +1381,8 @@ function renderTables() {
     flyRows.push([`<span class="ok">${escapeHtml(seq[seq.length - 1])}</span>`,
       flyWhen(r.arrival_iso, r.arrival_elapsed_d), "–", "–"]);
   }
-  $("flybyTable").innerHTML = "<h3>飞掠信息</h3>" + (flyRows.length ? tableHtml(
-    flyHeads, flyRows) : "<p>无飞掠数据</p>");
+  $("flybyTable").innerHTML = `<h3>${t("data.flybyInfo")}</h3>` + (flyRows.length ? tableHtml(
+    flyHeads, flyRows) : `<p>${t("data.noFlyby")}</p>`);
 }
 
 function tableHtml(heads, rows) {
@@ -1374,17 +1432,17 @@ function vecLabel(v) {
 
 async function renderPlot(jid) {
   if (!state.plotlyReady || typeof Plotly === "undefined") {
-    $("chart").innerHTML = "<p>Plotly 未加载</p>";
+    $("chart").innerHTML = `<p>${t("plot.notLoaded")}</p>`;
     return;
   }
   let p;
   try { p = await jfetch(`/api/jobs/${encodeURIComponent(jid)}/plot.json`); }
-  catch (e) { $("chart").innerHTML = "<p>plot.json 不可用</p>"; return; }
+  catch (e) { $("chart").innerHTML = `<p>${t("plot.jsonUnavailable")}</p>`; return; }
   if (state.activeJobId !== jid) return;
 
   const traces = [];
   traces.push({ type: "scatter3d", mode: "markers",
-    x: p.sun.x, y: p.sun.y, z: p.sun.z, name: "Sun",
+    x: p.sun.x, y: p.sun.y, z: p.sun.z, name: t("plot.sun"),
     marker: { size: 5, color: "#ffd75e" } });
   const depByKey = {};
   (p.legs || []).forEach(leg => {
@@ -1392,7 +1450,8 @@ async function renderPlot(jid) {
     if (d && d.epoch_iso) depByKey[`${leg.from}|${d.epoch_iso}`] = d;
   });
   (p.bodies || []).forEach((b, bi) => {
-    traces.push({ type: "scatter3d", mode: "lines", name: b.tag,
+    const bodyName = bodyLabel(b.tag);
+    traces.push({ type: "scatter3d", mode: "lines", name: bodyName,
       x: b.orbit.x, y: b.orbit.y, z: b.orbit.z,
       line: { color: b.color, width: 2 }, opacity: 0.6 });
     (b.encounters || []).forEach((en, ei) => {
@@ -1401,18 +1460,18 @@ async function renderPlot(jid) {
       const c3txt = (isDeparture && p.c3 != null)
         ? `\nC3=${fmt(p.c3, 2)} km²/s²` : "";
       const dep = depByKey[`${b.tag}|${en.iso}`];
-      let hover = `${b.tag}${when ? "  " + when : ""}` +
+      let hover = `${bodyName}${when ? "  " + when : ""}` +
         (isDeparture && p.c3 != null ? `  C3=${fmt(p.c3, 2)} km²/s²` : "");
       if (dep) {
         hover += `<br>v_out=(${vecLabel(dep.v_out_kmps)}) km/s` +
           `<br>v∞=(${vecLabel(dep.vinf_out_kmps)}) km/s`;
       }
       if (p.arrival && en.iso === p.arrival.epoch_iso) {
-        hover += `<br>到达 v∞=(${vecLabel(p.arrival.vinf_in_kmps)}) km/s`;
+        hover += `<br>${t("plot.arrivalVinf")}=(${vecLabel(p.arrival.vinf_in_kmps)}) km/s`;
       }
-      traces.push({ type: "scatter3d", mode: "markers+text", name: b.tag + " 交会",
+      traces.push({ type: "scatter3d", mode: "markers+text", name: `${bodyName} ${t("plot.encounter")}`,
         x: [en.x], y: [en.y], z: [en.z],
-        text: [`${b.tag}\n${when}${c3txt}`],
+        text: [`${bodyName}\n${when}${c3txt}`],
         hovertext: [hover], hoverinfo: "text",
         textfont: { size: 9, color: "#f0f0f0" },
         marker: { size: 3.5, color: b.color } });
@@ -1421,29 +1480,31 @@ async function renderPlot(jid) {
   (p.legs || []).forEach((leg, i) => {
     const bl = leg.ballistic || {};
     const orb = leg.orbits || {};
-    const blHover = orbitLabel(`leg #${i + 1}`, orb.ballistic);
+    const legName = t("plot.legName", { n: i + 1 });
+    const blHover = orbitLabel(legName, orb.ballistic);
     if ((bl.x || []).length) {
       const tr = { type: "scatter3d", mode: "lines",
-        name: `leg${i + 1} 弹道`, x: bl.x, y: bl.y, z: bl.z,
+        name: t("plot.ballisticTrace", { leg: legName }), x: bl.x, y: bl.y, z: bl.z,
         line: { color: "#f9a8d4", width: 3 } };
       if (blHover) { tr.hovertext = bl.x.map(() => blHover); tr.hoverinfo = "text"; }
       traces.push(tr);
     }
     const lm = leg.lambert || {};
-    const lmHover = orbitLabel(`leg #${i + 1}`, orb.lambert);
+    const lmHover = orbitLabel(legName, orb.lambert);
     if ((lm.x || []).length) {
       const tr = { type: "scatter3d", mode: "lines",
-        name: `leg${i + 1} Lambert`, x: lm.x, y: lm.y, z: lm.z,
+        name: `${legName} Lambert`, x: lm.x, y: lm.y, z: lm.z,
         line: { color: "#f78fbe", width: 3, dash: "dot" } };
       if (lmHover) { tr.hovertext = lm.x.map(() => lmHover); tr.hoverinfo = "text"; }
       traces.push(tr);
     }
     const dsm = leg.dsm || {};
+    const dsmName = t("plot.dsmTrace", { n: i + 1 });
     if (dsm.x != null) {
       const when = dsm.iso ? dsm.iso.slice(0, 19) : "";
-      let hover = `DSM${i + 1}${when ? "<br>" + when : ""}`;
-      if (dsm.eta != null) hover += `<br>eta ${fmt(dsm.eta, 4)}`;
-      hover += `<br>总 ${fmt(dsm.dsm_ms, 2)} m/s`;
+      let hover = `${dsmName}${when ? "<br>" + when : ""}`;
+      if (dsm.eta != null) hover += `<br>${t("plot.eta", { v: fmt(dsm.eta, 4) })}`;
+      hover += `<br>${t("plot.totalDv", { v: fmt(dsm.dsm_ms, 2) })}`;
       const rtn = dsm.rtn;
       if (Array.isArray(rtn) && rtn.length === 3) {
         hover += `<br>R ${fmt(rtn[0], 2)} · T ${fmt(rtn[1], 2)} · N ${fmt(rtn[2], 2)} m/s`;
@@ -1453,7 +1514,7 @@ async function renderPlot(jid) {
         hover += `<br>R ${fmt(rpn[0], 2)} · P ${fmt(rpn[1], 2)} · N ${fmt(rpn[2], 2)} m/s`;
       }
       traces.push({ type: "scatter3d", mode: "markers+text",
-        name: `DSM${i + 1}`, x: [dsm.x], y: [dsm.y], z: [dsm.z],
+        name: dsmName, x: [dsm.x], y: [dsm.y], z: [dsm.z],
         text: [fmt(dsm.dsm_ms, 0) + " m/s"], hovertext: [hover],
         hoverinfo: "text",
         textfont: { size: 9, color: "#f0f0f0" },
@@ -1461,7 +1522,7 @@ async function renderPlot(jid) {
     }
     if (state.showDsmDir && Array.isArray(dsm.unit) && dsm.unit.length === 3) {
       traces.push(dsmArrowTrace([dsm.x, dsm.y, dsm.z], dsm.unit,
-        p.dsm_arrow_au || 0.3, `DSM${i + 1} 方向`));
+        p.dsm_arrow_au || 0.3, t("plot.dsmDirection", { n: i + 1 })));
     }
   });
 
@@ -1515,14 +1576,14 @@ $("logDown").addEventListener("click", () => {
  * 终止程序 / 关闭确认 / 系统设置
  * ============================================================ */
 $("shutdownBtn").addEventListener("click", async () => {
-  if (!confirm("确定终止后端程序?\n- 运行中的任务会被中断\n- 服务将退出, 之后无法再访问本页面\n- 本标签页将尝试自动关闭\n(以后再次运行程序即可恢复)")) return;
+  if (!confirm(t("confirm.shutdown"))) return;
   try {
     await fetch("/api/shutdown", { method: "POST" });
   } catch (e) { /* 连接断开 = 后端已退出 */ }
   try { window.close(); } catch (err) { /* 忽略 */ }
   setTimeout(() => {
     if (!document.hidden) {
-      alert("后端已退出。若标签页未自动关闭，请手动关闭。");
+      alert(t("confirm.shutdownDone"));
     }
   }, 600);
 });
@@ -1546,6 +1607,58 @@ function showModalPane(pane) {
 }
 function closeModal() { $("sysModal").classList.add("hidden"); }
 
+async function setLocale(locale) {
+  const next = PASTA_I18N.normalize(locale);
+  try {
+    await PASTA_I18N.load(next);
+  } catch (e) {
+    $("sysLang").value = state.locale;
+    alert(t("settings.languageLoadFailed", { error: e.message }));
+    return;
+  }
+  state.locale = next;
+  storeLocale(next);
+  document.documentElement.lang = next;
+  translate();
+  refreshDynamicText();
+}
+
+function refreshDynamicText() {
+  $("sysLang").value = state.locale;
+  renderJobGrid();
+  refreshPlanetOptions();
+  if (document.querySelector("#seqNodes .node-row")) refreshSeqRoles();
+  cancelBtn.textContent = t("data.cancelJob");
+  if (!state.activeJobId && !state.resultJobId) {
+    $("logBox").textContent = t("data.logPlaceholder");
+  }
+  if (state.activeJobId) {
+    const j = (state.jobs || []).find(x => x.job_id === state.activeJobId);
+    if (j) { renderStateBar(j); setLogText(j); }
+    setDocTitle($("detailName").textContent);
+  } else {
+    $("detailName").textContent = t(state.newJobFork ? "detail.newJobFork" : "detail.newJob");
+    setDocTitle(state.view === "detail" ? t("detail.newJob") : "");
+  }
+  if (state.resultJobId && state.lastResult) {
+    renderSummaryCards(state.lastResult);
+    renderTables();
+  }
+  if (state.sysConfig) {
+    const opts = state.sysConfig.ephemeris_options || [];
+    const chosen = document.querySelectorAll("#sysEphemList input[type=checkbox]").length
+      ? selectedEphemerides() : (state.sysConfig.ephemerides || []);
+    renderEphemerisList(opts, chosen);
+    showEphWarnings(opts, chosen);
+  }
+  if (state.horizonsResults) renderHorizonsResults(state.horizonsResults);
+  if (aboutLoaded) loadAbout(true);
+  if (state.detailTab === "plot" && state.activeJobId) {
+    state.plottedJobId = null;
+    renderPlot(state.activeJobId);
+  }
+}
+
 function splitProxyUrl(raw) {
   raw = String(raw || "").trim();
   if (!raw) return { scheme: "", host: "", port: "" };
@@ -1566,10 +1679,12 @@ function joinProxyUrl(scheme, host, port) {
 async function loadSysConfig() {
   try {
     const s = await jfetch("/api/sysconfig");
+    state.sysConfig = s;
     const p = splitProxyUrl(s.network_proxy);
     $("sysHost").value = s.host || "127.0.0.1";
     $("sysPort").value = s.port;
     $("sysOpenBrowser").checked = !!s.open_browser;
+    $("sysLang").value = state.locale;
     $("sysProxyScheme").value = ["http", "https", "socks4", "socks5"].includes(p.scheme)
       ? p.scheme : "";
     $("sysProxyHost").value = p.host || "";
@@ -1579,6 +1694,7 @@ async function loadSysConfig() {
     $("sysHorizonsResults").innerHTML = "";
     $("sysHorizonsMsg").textContent = "";
     $("sysHorizonsDownload").disabled = true;
+    state.horizonsResults = null;
   } catch (e) { console.error(e); }
 }
 
@@ -1588,7 +1704,7 @@ function renderEphemerisList(opts, chosen) {
   const sel = new Set(chosen || []);
   box.innerHTML = "";
   if (!opts.length) {
-    box.innerHTML = '<div class="hint">(未发现 *.bsp — 放入 ephemeris/ 后点"重新扫描")</div>';
+    box.innerHTML = `<div class="hint">${t("ephemeris.empty")}</div>`;
     return;
   }
   opts.forEach(o => {
@@ -1599,9 +1715,10 @@ function renderEphemerisList(opts, chosen) {
     lab.innerHTML = `<input type="checkbox" value="${escapeHtml(o.file)}" ` +
       `${sel.has(o.file) ? "checked" : ""} ${ok ? "" : "disabled"}> ` +
       `<span class="eph-name">${escapeHtml(o.file)}</span> ` +
-      `<span class="eph-meta">${o.n_bodies} 天体 · ${mb} MB</span>` +
-      `<button class="eph-del" title="删除该星历" data-file="${escapeHtml(o.file)}">✕</button>` +
-      (o.partial ? `<div class="eph-warn">⚠ 覆盖期不足 1849–2150（超出部分任务可能失败）</div>` : "") +
+      `<span class="eph-meta">${t(o.n_bodies === 1
+        ? "ephemeris.bodiesMetaOne" : "ephemeris.bodiesMeta", { n: o.n_bodies, mb })}</span>` +
+      `<button class="eph-del" title="${t("ephemeris.deleteTitle")}" data-file="${escapeHtml(o.file)}">✕</button>` +
+      (o.partial ? `<div class="eph-warn">${t("ephemeris.partialWarning")}</div>` : "") +
       (o.warning ? `<div class="eph-warn">⚠ ${escapeHtml(o.warning)}</div>` : "");
     box.appendChild(lab);
   });
@@ -1616,9 +1733,9 @@ function showEphWarnings(opts, chosen) {
     b.classList.add("hidden");
     return;
   }
-  b.textContent = "⚠ 星历文件异常：" +
+  b.textContent = t("ephemeris.warningPrefix") +
     bad.map(o => `${o.file}（${o.warning}）`).join("；") +
-    "。请取消勾选、删除或重新下载该文件。";
+    t("ephemeris.warningSuffix");
   b.classList.remove("hidden");
 }
 function selectedEphemerides() {
@@ -1631,29 +1748,29 @@ function aboutCard(k, v, cls) {
   return `<div class="about-item"><div class="k">${escapeHtml(k)}</div>` +
          `<div class="v ${cls || ""}">${val}</div></div>`;
 }
-async function loadAbout() {
-  if (aboutLoaded) return;
+async function loadAbout(force = false) {
+  if (aboutLoaded && !force) return;
   try {
     const a = await jfetch("/api/about");
     $("aboutMeta").innerHTML = [
-      aboutCard("版本", a.describe),
-      aboutCard("构建时间", a.build_time),
-      aboutCard("提交", a.commit + (a.dirty ? " (dirty)" : ""), a.dirty ? "bad" : "ok"),
-      aboutCard("提交日期", a.commit_date),
-      aboutCard("提交说明", a.commit_subject),
-      aboutCard("完整哈希", a.commit_full),
+      aboutCard(t("about.version"), a.describe),
+      aboutCard(t("about.buildTime"), a.build_time),
+      aboutCard(t("about.commit"), a.commit + (a.dirty ? " (dirty)" : ""), a.dirty ? "bad" : "ok"),
+      aboutCard(t("about.commitDate"), a.commit_date),
+      aboutCard(t("about.commitSubject"), a.commit_subject),
+      aboutCard(t("about.fullHash"), a.commit_full),
     ].join("");
     const rt = a.runtime || {};
     $("aboutRuntime").innerHTML = [
       aboutCard("Python", rt.python),
-      aboutCard("平台", rt.platform),
-      aboutCard("运行方式", rt.frozen ? "打包程序 (frozen)" : "源码"),
+      aboutCard(t("about.platform"), rt.platform),
+      aboutCard(t("about.runMode"), rt.frozen ? t("about.frozen") : t("about.source")),
       aboutCard("pykep", rt.pykep),
       aboutCard("pygmo", rt.pygmo),
       aboutCard("numpy", rt.numpy),
     ].join("");
-    $("aboutLicense").textContent = a.license_text || "(未找到 LICENSE 文件)";
-    $("aboutThirdParty").textContent = a.thirdparty_text || "(未找到 ThirdPartyNotice.md)";
+    $("aboutLicense").textContent = a.license_text || t("about.licenseMissing");
+    $("aboutThirdParty").textContent = a.thirdparty_text || t("about.thirdPartyMissing");
     if (a.repo) $("aboutRepo").onclick = () => window.open(a.repo, "_blank", "noopener");
     if (a.releases) $("aboutReleases").onclick = () => window.open(a.releases, "_blank", "noopener");
     aboutLoaded = true;
@@ -1680,32 +1797,34 @@ $("sysEphemRescan").addEventListener("click", async () => {
   try {
     const r = await fetch("/api/ephemeris/rescan", { method: "POST" });
     const j = await r.json();
-    if (!r.ok) { alert("扫描失败: " + (j.error || r.statusText)); return; }
+    if (!r.ok) { alert(t("ephemeris.scanFailed") + (j.error || r.statusText)); return; }
     renderEphemerisList(j.options || [], selectedEphemerides());
     showEphWarnings(j.options || [], selectedEphemerides());
     await loadBodies(); refreshPlanetOptions();
-  } catch (e) { alert("扫描失败: " + e.message); }
+  } catch (e) { alert(t("ephemeris.scanFailed") + e.message); }
 });
 $("sysEphemList").addEventListener("click", async (e) => {
   const b = e.target.closest(".eph-del");
   if (!b) return;
   const file = b.dataset.file;
-  if (!confirm("删除星历文件 " + file + " ?")) return;
+  if (!confirm(t("ephemeris.deleteConfirm", { file }))) return;
   try {
     const r = await fetch("/api/ephemeris/" + encodeURIComponent(file), { method: "DELETE" });
     const j = await r.json();
-    if (!r.ok) { alert("删除失败: " + (j.error || r.statusText)); return; }
+    if (!r.ok) { alert(t("common.deleteFailed") + (j.error || r.statusText)); return; }
     const s = await jfetch("/api/sysconfig");
+    state.sysConfig = s;
     renderEphemerisList(s.ephemeris_options || [], s.ephemerides || []);
     showEphWarnings(s.ephemeris_options || [], s.ephemerides || []);
     await loadBodies(); refreshPlanetOptions();
-  } catch (e) { alert("删除失败: " + e.message); }
+  } catch (e) { alert(t("common.deleteFailed") + e.message); }
 });
 
 function renderHorizonsResults(results) {
   const box = $("sysHorizonsResults");
+  state.horizonsResults = results;
   box.innerHTML = "";
-  if (!results.length) { box.innerHTML = '<div class="hint">未找到天体</div>'; return; }
+  if (!results.length) { box.innerHTML = `<div class="hint">${t("ephemeris.noBodies")}</div>`; return; }
   results.forEach((c, i) => {
     const disabled = c.naif == null || !c.horizons;
     const row = document.createElement("label");
@@ -1713,7 +1832,7 @@ function renderHorizonsResults(results) {
     row.dataset.json = JSON.stringify(c);
     row.innerHTML = `<input type="radio" name="hz" value="${i}" ${disabled ? "disabled" : (i === 0 ? "checked" : "")}> ` +
       `<span class="eph-name">${escapeHtml(c.label || "")}</span> ` +
-      `<span class="eph-meta">${escapeHtml(c.kind || "")}${c.orbit_class ? " · " + escapeHtml(c.orbit_class) : ""}${disabled ? " · 暂不支持" : ""}</span>`;
+      `<span class="eph-meta">${escapeHtml(c.kind || "")}${c.orbit_class ? " · " + escapeHtml(c.orbit_class) : ""}${disabled ? " · " + t("ephemeris.notSupported") : ""}</span>`;
     box.appendChild(row);
   });
   $("sysHorizonsDownload").disabled = !results.some(c => c.naif != null && c.horizons);
@@ -1721,18 +1840,18 @@ function renderHorizonsResults(results) {
 $("sysHorizonsSearch").addEventListener("click", async () => {
   const q = $("sysHorizonsQuery").value.trim();
   if (!q) return;
-  $("sysHorizonsResults").innerHTML = '<div class="hint">搜索中…</div>';
+  $("sysHorizonsResults").innerHTML = `<div class="hint">${t("ephemeris.searching")}</div>`;
   $("sysHorizonsDownload").disabled = true;
   try {
     const r = await jfetch("/api/horizons/search?q=" + encodeURIComponent(q));
     renderHorizonsResults(r.results || []);
-  } catch (e) { $("sysHorizonsResults").innerHTML = `<div class="hint">搜索失败: ${escapeHtml(e.message)}</div>`; }
+  } catch (e) { $("sysHorizonsResults").innerHTML = `<div class="hint">${t("ephemeris.searchFailed")}${escapeHtml(e.message)}</div>`; }
 });
 async function pollAddTask(tid, onTick) {
   for (;;) {
-    const t = await jfetch("/api/ephemeris/task/" + encodeURIComponent(tid));
-    if (onTick) onTick(t);
-    if (t.status === "done" || t.status === "error") return t;
+    const task = await jfetch("/api/ephemeris/task/" + encodeURIComponent(tid));
+    if (onTick) onTick(task);
+    if (task.status === "done" || task.status === "error") return task;
     await new Promise(r => setTimeout(r, 1000));
   }
 }
@@ -1742,7 +1861,7 @@ $("sysHorizonsDownload").addEventListener("click", async () => {
   const cand = JSON.parse(sel.closest(".eph-result").dataset.json);
   const msg = $("sysHorizonsMsg");
   const btn = $("sysHorizonsDownload");
-  msg.textContent = "连接中…";
+  msg.textContent = t("ephemeris.connecting");
   btn.disabled = true;
   try {
     const payload = {
@@ -1755,40 +1874,45 @@ $("sysHorizonsDownload").addEventListener("click", async () => {
     let r = await post(false);
     let j = await r.json();
     if (r.status === 409 && j.can_overwrite) {
-      if (!confirm(`${j.error}\n\n覆盖会重新下载完整时间窗口，是否继续？`)) {
-        msg.textContent = "已取消";
+      if (!confirm(`${j.error}\n\n${t("ephemeris.overwriteConfirmSuffix")}`)) {
+        msg.textContent = t("ephemeris.cancelled");
         return;
       }
       r = await post(true);
       j = await r.json();
     }
-    if (!r.ok) { msg.textContent = "失败: " + (j.error || r.statusText); return; }
-    const t = await pollAddTask(j.task_id, (s) => {
+    if (!r.ok) { msg.textContent = t("ephemeris.failed") + (j.error || r.statusText); return; }
+    const task = await pollAddTask(j.task_id, (s) => {
       if (s.status === "running") {
-        msg.textContent = s.total ? `下载中 (${s.done}/${s.total})…` : "连接中…";
+        msg.textContent = s.total
+          ? t("ephemeris.downloading", { done: s.done, total: s.total })
+          : t("ephemeris.connecting");
       }
     });
-    if (t.status === "error") { msg.textContent = "失败: " + t.error; return; }
-    const res = t.result || {};
+    if (task.status === "error") { msg.textContent = t("ephemeris.failed") + task.error; return; }
+    const res = task.result || {};
     const chosen = selectedEphemerides();
     if (res.file && !chosen.includes(res.file)) chosen.push(res.file);
     const s = await jfetch("/api/sysconfig");
+    state.sysConfig = s;
     renderEphemerisList(s.ephemeris_options || [], chosen);
     showEphWarnings(s.ephemeris_options || [], chosen);
     await loadBodies(); refreshPlanetOptions();
-    msg.textContent = `已添加 ${res.file}` + (res.radius_m ? ` (R=${Math.round(res.radius_m)} m)` : "")
+    msg.textContent = t("ephemeris.added", { file: res.file })
+      + (res.radius_m ? ` (R=${Math.round(res.radius_m)} m)` : "")
       + (res.warning ? " ⚠ " + res.warning : "");
-  } catch (e) { msg.textContent = "失败: " + e.message; }
+  } catch (e) { msg.textContent = t("ephemeris.failed") + e.message; }
   finally { btn.disabled = false; }
 });
 $("modalClose").addEventListener("click", closeModal);
+$("sysLang").addEventListener("change", (e) => setLocale(e.target.value));
 $("sysSave").addEventListener("click", async () => {
   try {
     const scheme = $("sysProxyScheme").value;
     const proxyHost = $("sysProxyHost").value.trim();
     const proxyPort = $("sysProxyPort").value.trim();
     if (scheme && (!proxyHost || !proxyPort)) {
-      alert("请填写代理 Host 和 Port");
+      alert(t("settings.proxyRequired"));
       return;
     }
     const r = await fetch("/api/sysconfig", {
@@ -1802,10 +1926,10 @@ $("sysSave").addEventListener("click", async () => {
       }),
     });
     const j = await r.json();
-    if (!r.ok) { alert("保存失败: " + (j.error || r.statusText)); return; }
-    alert("已保存。代理立即生效；Host/Port 需重启程序后生效。");
+    if (!r.ok) { alert(t("common.saveFailed") + (j.error || r.statusText)); return; }
+    alert(t("settings.saved"));
     closeModal();
-  } catch (e) { alert("保存失败: " + e.message); }
+  } catch (e) { alert(t("common.saveFailed") + e.message); }
 });
 $("sysEphSave").addEventListener("click", async () => {
   try {
@@ -1815,11 +1939,11 @@ $("sysEphSave").addEventListener("click", async () => {
       body: JSON.stringify({ ephemerides: selectedEphemerides() }),
     });
     const j = await r.json();
-    if (!r.ok) { alert("保存失败: " + (j.error || r.statusText)); return; }
+    if (!r.ok) { alert(t("common.saveFailed") + (j.error || r.statusText)); return; }
     await loadBodies(); refreshPlanetOptions();
-    alert("已保存");
+    alert(t("ephemeris.saved"));
     closeModal();
-  } catch (e) { alert("保存失败: " + e.message); }
+  } catch (e) { alert(t("common.saveFailed") + e.message); }
 });
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && !$("sysModal").classList.contains("hidden")) closeModal();
@@ -1857,12 +1981,25 @@ document.addEventListener("pointermove", (e) => {
  * 初始化
  * ============================================================ */
 (async function init() {
+  try {
+    await PASTA_I18N.load(state.locale);
+  } catch (e) {
+    console.error("i18n", e);
+    state.locale = PASTA_I18N.DEFAULT;
+    try { await PASTA_I18N.load(state.locale); } catch (err) { console.error("i18n", err); }
+  }
+  document.documentElement.lang = state.locale;
+  translate();
+  $("sysLang").value = state.locale;
+  $("logBox").textContent = t("data.logPlaceholder");
+  cancelBtn.textContent = t("data.cancelJob");
+
   if (typeof Plotly !== "undefined") state.plotlyReady = true;
   else {
-    const t = setInterval(() => {
+    const timer = setInterval(() => {
       if (typeof Plotly !== "undefined") {
         state.plotlyReady = true;
-        clearInterval(t);
+        clearInterval(timer);
         if (state.view === "detail" && state.detailTab === "plot" && state.activeJobId) {
           state.plottedJobId = null;
           renderPlot(state.activeJobId);
@@ -1876,7 +2013,7 @@ document.addEventListener("pointermove", (e) => {
     const el = $("appVersion");
     if (el) {
       el.textContent = ver;
-      el.title = `${h.host || "127.0.0.1"}:${h.port || 8765} · 点击查看关于`;
+      el.title = t("app.versionTip", { host: h.host || "127.0.0.1", port: h.port || 8765 });
       el.addEventListener("click", openAbout);
       if (!ver) el.classList.add("hidden");
     }

@@ -406,3 +406,58 @@ def test_settings_proxy_fields_roundtrip(page, live_server):
     assert saved["host"] == "0.0.0.0"
     assert saved["port"] == 9000
     assert saved["network_proxy"] == "http://10.0.0.1:8080"
+
+def test_language_switch_persists_and_updates_ui(page, live_server):
+    from orbcalc import COMPUTE_DEFAULTS
+
+    title, default_cfg = _evvejs_default()
+    bodies = {"EARTH": {"label": "Earth", "note": "", "builtin": True}}
+
+    def handler(route):
+        url = route.request.url.split("?", 1)[0].removeprefix(live_server)
+        if url == "/api/health":
+            return _json_route(route, {"host": "127.0.0.1", "port": 8765, "describe": "t", "lan": False})
+        if url == "/api/presets":
+            return _json_route(route, {title: default_cfg})
+        if url == "/api/compcfg":
+            return _json_route(route, {**COMPUTE_DEFAULTS, "jobs": 1, "era_step_d": 10})
+        if url == "/api/jobs":
+            return _json_route(route, [])
+        if url == "/api/bodies":
+            return _json_route(route, bodies)
+        if url == "/api/sysconfig":
+            return _json_route(route, {
+                "host": "127.0.0.1", "port": 8765, "open_browser": False,
+                "network_proxy": "", "ephemerides": [], "ephemeris_options": []})
+        return _json_route(route, {"error": "unexpected " + url}, status=404)
+
+    page.route("**/api/**", handler)
+    page.goto(live_server)
+    page.wait_for_selector("#seqNodes .node-row")
+
+    assert page.evaluate("document.documentElement.lang") == "zh-CN"
+    before = page.evaluate("() => collectConfig()")
+
+    page.locator("#sysOpen").click()
+    page.wait_for_selector("#sysModal:not(.hidden)")
+    assert page.locator("#sysLang").input_value() == "zh-CN"
+
+    page.locator("#sysLang").select_option("en-US")
+    expect(page.locator("#sysModal .side-item[data-pane='settings']")).to_have_text("Settings")
+    expect(page.locator("#tabPreset")).to_have_text("Presets")
+    expect(page.locator("#newJobBtn")).to_have_text("+ New Mission")
+    assert page.evaluate("document.documentElement.lang") == "en-US"
+    assert page.evaluate("localStorage.getItem('pasta.lang')") == "en-US"
+
+    tag_input = page.locator("#seqNodes .node-row").first.locator('input[data-k="tag"]')
+    assert tag_input.input_value() == "Earth"
+    after = page.evaluate("() => collectConfig()")
+    assert after["seq"] == before["seq"]
+    assert after["tof_bounds"] == before["tof_bounds"]
+    assert after["lambert_types"] == before["lambert_types"]
+
+    page.reload()
+    page.wait_for_selector("#seqNodes .node-row")
+    expect(page.locator("#tabPreset")).to_have_text("Presets")
+    assert page.locator("#sysLang").input_value() == "en-US"
+    assert page.evaluate("localStorage.getItem('pasta.lang')") == "en-US"
